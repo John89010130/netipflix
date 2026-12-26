@@ -352,39 +352,37 @@ function readStreamLimited(stream, maxBytes) {
 }
 
 function copySafeHeaders(upstreamHeaders, res, { isPlaylist }) {
-  const blocked = new Set([
-    'content-encoding',
-    'transfer-encoding',
-    'connection',
-    'keep-alive',
-    'set-cookie',
-    'x-frame-options',
-    'content-security-policy',
-    'access-control-allow-origin',
-    'access-control-allow-methods',
-    'access-control-allow-headers',
-    'access-control-expose-headers',
-    'access-control-max-age',
-  ]);
-
-  if (isPlaylist) {
-    blocked.add('content-length');
-    blocked.add('etag');
-  }
+  // Allowlist estrita: evita repassar headers problemáticos de Cloudflare/HTTP3
+  // (ex.: alt-svc, report-to, nel, cf-ray, vary duplicado) que causam ERR_HTTP2_PROTOCOL_ERROR no Chrome
+  const allowed = isPlaylist
+    ? new Set([])
+    : new Set([
+        'content-type',
+        'content-length',
+        'content-range',
+        'accept-ranges',
+        'last-modified',
+        'etag',
+      ]);
 
   for (const [key, value] of Object.entries(upstreamHeaders)) {
     const lower = key.toLowerCase();
-    if (!blocked.has(lower) && value !== undefined) {
+    if (lower === 'content-length' && upstreamHeaders['content-encoding']) {
+      continue;
+    }
+    if (allowed.has(lower) && value !== undefined) {
       res.setHeader(key, value);
     }
   }
 
-  // Garante que o Nginx não faça buffering de live stream
+  // Garante que o Nginx/OpenResty não faça buffering de live stream nem de VOD
   res.setHeader('X-Accel-Buffering', 'no');
   if (isPlaylist) {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.setHeader('Content-Type', 'application/vnd.apple.mpegurl; charset=utf-8');
     res.setHeader('X-Stream-Type', 'hls');
+  } else {
+    res.setHeader('Cache-Control', 'no-store');
   }
 }
 
