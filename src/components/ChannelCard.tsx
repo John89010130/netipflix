@@ -3,19 +3,9 @@ import { Play, Tv } from 'lucide-react';
 import { Channel } from '@/types';
 import { cn } from '@/lib/utils';
 import { cleanDisplayName } from '@/hooks/useChannelGroups';
+import { buildProxiedImageUrl } from '@/utils/streamProxy';
 
-const PROD_PROXY = (import.meta.env.VITE_STREAM_PROXY_URL || 'https://stream.startapp.net.br').trim().replace(/\/+$/, '');
-
-const proxiedImage = (url?: string) => {
-  if (!url) return '';
-  // Evita re-proxy e deixa HTTPS direto para poupar banda da VPS
-  if (PROD_PROXY && url.startsWith(PROD_PROXY)) return url;
-  if (url.startsWith('https://stream-proxy.') || url.includes('/stream?url=')) return url;
-  if (/^http:\/\//i.test(url) && PROD_PROXY) {
-    return `${PROD_PROXY}/?url=${encodeURIComponent(url)}`;
-  }
-  return url;
-};
+const proxiedImage = buildProxiedImageUrl;
 
 interface ChannelCardProps {
   channel: Channel;

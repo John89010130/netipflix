@@ -22,6 +22,11 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import {
+  buildStreamProxyUrl,
+  LOCAL_PROXY_PORT,
+  unwrapProxiedUrl,
+} from '@/utils/streamProxy';
 import { 
   DropdownMenu,
   DropdownMenuContent,
@@ -144,8 +149,7 @@ const extractUnderlyingFromProxy = (maybeProxyUrl: string): string | null => {
   }
 };
 
-const PROXY_PORT = (import.meta.env.VITE_PROXY_PORT || '3000').trim();
-const PROD_PROXY = (import.meta.env.VITE_STREAM_PROXY_URL || 'https://stream-proxy.john89010130.workers.dev').trim();
+const PROXY_PORT = LOCAL_PROXY_PORT;
 
 // Detectar se está rodando no Capacitor (app nativo Android/iOS)
 const isCapacitorApp = (): boolean => {
@@ -164,24 +168,18 @@ const isCapacitorApp = (): boolean => {
 };
 
 const getProxiedUrl = (inputUrl: string): string => {
-  // Desembrulhar qualquer URL que já esteja proxied (evita duplo-proxy)
-  let url = inputUrl;
-  for (let i = 0; i < 3; i++) {
-    const under = extractUnderlyingFromProxy(url);
-    if (!under) break;
-    url = under;
-  }
+  // Desembrulha qualquer URL já proxied (Supabase, ?url= ou ?b=) para evitar duplo-proxy
+  const cleanUrl = unwrapProxiedUrl(inputUrl);
 
   // Se estiver rodando em HTTP (não HTTPS), nunca usar proxy!
   if (window.location.protocol === 'http:') {
-    return url;
+    return cleanUrl;
   }
   // Se estiver no app Capacitor, usar URL HTTP direta (sem proxy)
   if (isCapacitorApp()) {
-    return url;
+    return cleanUrl;
   }
-  // No navegador web HTTPS: usar proxy para evitar Mixed Content
-  const cleanUrl = url.replace(/^(https?:\/\/)+(https?:\/\/)/, '$1');
+  // No navegador web HTTPS: usar proxy com URL em Base64url (?b=)
   if (cleanUrl.startsWith('http://localhost:') || cleanUrl.startsWith('https://localhost:')) {
     return cleanUrl;
   }
@@ -189,11 +187,7 @@ const getProxiedUrl = (inputUrl: string): string => {
   if (isLocalhost) {
     return `http://localhost:${PROXY_PORT}/${cleanUrl}`;
   }
-  if (PROD_PROXY) {
-    const base = PROD_PROXY.endsWith('/') ? PROD_PROXY.slice(0, -1) : PROD_PROXY;
-    return `${base}?url=${encodeURIComponent(cleanUrl)}`;
-  }
-  return cleanUrl;
+  return buildStreamProxyUrl(cleanUrl);
 };
 
 const getUnderlyingUrl = (url: string): string => {
@@ -401,11 +395,10 @@ export const VideoPlayer = ({ src, title, poster, contentId, contentType, onClos
       lastSavedProgressRef.current = video.currentTime;
 
       try {
-        await (supabase
-          .from('watch_history') as any)
+        await supabase
+          .from('watch_history')
           .upsert({
             user_id: user.id,
-            email: user.email,
             content_id: contentId,
             content_type: contentType || 'MOVIE',
             watched_at: new Date().toISOString(),
@@ -433,14 +426,13 @@ export const VideoPlayer = ({ src, title, poster, contentId, contentType, onClos
   // Save watch history when video starts playing
   useEffect(() => {
     const saveWatchHistory = async () => {
-      if (!user?.email || !contentId || historySaved) return;
+      if (!user?.id || !contentId || historySaved) return;
       
       try {
-        await (supabase
-          .from('watch_history') as any)
+        await supabase
+          .from('watch_history')
           .upsert({
             user_id: user.id,
-            email: user.email,
             content_id: contentId,
             content_type: contentType || 'MOVIE',
             watched_at: new Date().toISOString(),
@@ -523,8 +515,8 @@ export const VideoPlayer = ({ src, title, poster, contentId, contentType, onClos
     const initPlayer = async () => {
       // SEMPRE usar proxy (local ou produção) para evitar HSTS/SSL/CORS
       const isLocalDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-      const urlForDetection = src; // original para detectar tipo
-      const urlForPlayback = proxiedUrl; // playback sempre proxied
+      const urlForDetection = unwrapProxiedUrl(src); // URL original desembrulhada para detectar tipo
+      const urlForPlayback = proxiedUrl; // playback sempre proxied (?b=)
 
       console.log('🔧 Configuração:', { 
         hostname: window.location.hostname,

@@ -173,14 +173,42 @@ async function resolveAndValidate(rawUrl) {
   return { parsed, address: records[0].address, family: records[0].family };
 }
 
+function encodeBase64Url(value) {
+  return Buffer.from(value, 'utf8')
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+}
+
+function decodeBase64Url(value) {
+  try {
+    const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+    const padLen = (4 - (normalized.length % 4)) % 4;
+    const padded = normalized + '='.repeat(padLen);
+    return Buffer.from(padded, 'base64').toString('utf8').trim();
+  } catch {
+    return '';
+  }
+}
+
 function unwrapNestedUrl(rawUrl, ownHosts) {
   let current = rawUrl;
   for (let i = 0; i < 3; i++) {
     try {
       const parsed = new URL(current);
-      const nested = parsed.searchParams.get('url');
-      if (nested && (ownHosts.has(parsed.host.toLowerCase()) || parsed.pathname.includes('stream-proxy'))) {
-        current = nested;
+      const isProxyPath =
+        ownHosts.has(parsed.host.toLowerCase()) || parsed.pathname.includes('stream-proxy');
+      if (!isProxyPath) break;
+
+      const nestedB = parsed.searchParams.get('b');
+      const nestedUrl = parsed.searchParams.get('url');
+      if (nestedB) {
+        const decoded = decodeBase64Url(nestedB);
+        if (!decoded) break;
+        current = decoded;
+      } else if (nestedUrl) {
+        current = nestedUrl;
       } else {
         break;
       }
@@ -198,7 +226,7 @@ function getProxyBaseUrl(req) {
   return `${proto}://${host}`;
 }
 
-// --- Reescrita completa de playlists HLS (.m3u8) ---
+// --- Reescrita completa de playlists HLS (.m3u8) usando Base64url (?b=) ---
 function rewriteM3u8(content, baseUrl, proxyBaseUrl) {
   const wrap = (rawRef) => {
     const trimmed = rawRef.trim();
@@ -212,7 +240,7 @@ function rewriteM3u8(content, baseUrl, proxyBaseUrl) {
       return trimmed;
     }
     if (resolved.startsWith(proxyBaseUrl)) return resolved;
-    return `${proxyBaseUrl}/?url=${encodeURIComponent(resolved)}`;
+    return `${proxyBaseUrl}/?b=${encodeBase64Url(resolved)}`;
   };
 
   return content
@@ -384,9 +412,12 @@ async function handleProxy(req, res) {
     return res.status(403).json({ error: 'Origem não autorizada' });
   }
 
-  const rawParam = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+  const bParam = typeof req.query.b === 'string' ? req.query.b.trim() : '';
+  const urlParam = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+  const rawParam = bParam ? decodeBase64Url(bParam) : urlParam;
+
   if (!rawParam) {
-    return res.status(400).json({ error: 'Parâmetro "url" ausente' });
+    return res.status(400).json({ error: 'Parâmetro "b" ou "url" ausente/inválido' });
   }
 
   const proxyBaseUrl = getProxyBaseUrl(req);
