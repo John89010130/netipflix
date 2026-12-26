@@ -246,8 +246,16 @@ function requestOnce({ parsed, address, family, method, headers }) {
         method,
         headers,
         timeout: REQUEST_TIMEOUT_MS,
-        // Fixa o IP já validado para impedir ataque de DNS rebinding
-        lookup: (_hostname, _options, callback) => {
+        // Fixa o IP já validado para impedir ataque de DNS rebinding (compatível com Node 18/20/22)
+        lookup: (_hostname, options, callback) => {
+          if (typeof options === 'function') {
+            options(null, address, family);
+            return;
+          }
+          if (options && options.all) {
+            callback(null, [{ address, family }]);
+            return;
+          }
           callback(null, address, family);
         },
         servername: isHttps && net.isIP(parsed.hostname) === 0 ? parsed.hostname : undefined,
