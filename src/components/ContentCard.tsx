@@ -3,16 +3,16 @@ import { Play, Plus, ThumbsUp, ChevronDown, Tv } from 'lucide-react';
 import { ContentItem } from '@/types';
 import { cn } from '@/lib/utils';
 
-const PROD_PROXY = (import.meta.env.VITE_STREAM_PROXY_URL || 'https://stream-proxy.john89010130.workers.dev').trim();
+const PROD_PROXY = (import.meta.env.VITE_STREAM_PROXY_URL || 'https://stream.startapp.net.br').trim().replace(/\/+$/, '');
 
 const proxiedImage = (url?: string) => {
   if (!url) return '';
-  // Evita re-proxy
+  // Evita re-proxy e deixa HTTPS direto para poupar banda da VPS
+  if (PROD_PROXY && url.startsWith(PROD_PROXY)) return url;
   if (url.startsWith('https://stream-proxy.') || url.includes('/stream?url=')) return url;
-  // Apenas HTTP/HTTPS externos
-  if (/^https?:\/\//i.test(url)) {
-    const base = PROD_PROXY.endsWith('/') ? PROD_PROXY.slice(0, -1) : PROD_PROXY;
-    return `${base}?url=${encodeURIComponent(url)}`;
+  // Apenas HTTP externo precisa passar pelo proxy HTTPS
+  if (/^http:\/\//i.test(url) && PROD_PROXY) {
+    return `${PROD_PROXY}/?url=${encodeURIComponent(url)}`;
   }
   return url;
 };

@@ -1,0 +1,17 @@
+{
+  "name": "netipflix-stream-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Proxy HTTPS de streaming (HLS/MPEG-TS/MP4/Imagens) para o Netipflix na VPS",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}
