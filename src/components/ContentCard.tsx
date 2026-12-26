@@ -27,8 +27,9 @@ export const ContentCard = ({ item, index, showRank, onPlay, onAddToList, onMore
     }
   };
 
+  const posterSrc = proxiedImage(item.poster_url);
+
   const handleImgError = () => {
-    console.log('Erro ao carregar imagem:', item.poster_url);
     setImgError(true);
   };
 
@@ -65,13 +66,14 @@ export const ContentCard = ({ item, index, showRank, onPlay, onAddToList, onMore
 
       {/* Card Image */}
       <div className="relative aspect-[2/3] overflow-hidden rounded-md">
-        {!imgError ? (
+        {!imgError && posterSrc ? (
           <img
-            src={proxiedImage(item.poster_url)}
+            src={posterSrc}
             alt={item.title}
             className="h-full w-full object-cover transition-transform duration-300"
+            loading="lazy"
+            referrerPolicy="no-referrer"
             onError={handleImgError}
-            crossOrigin="anonymous"
           />
         ) : (
           <div className="h-full w-full bg-muted flex items-center justify-center">

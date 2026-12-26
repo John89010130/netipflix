@@ -86,6 +86,10 @@ export function buildRawProxyUrl(targetUrl: string): string {
 export function buildProxiedImageUrl(rawUrl?: string): string {
   if (!rawUrl) return '';
   const clean = unwrapProxiedUrl(rawUrl);
+  // Ignora URLs malformadas/relativas quebradas (ex.: "encurtador.com.br/...")
+  if (!/^https?:\/\//i.test(clean) && !clean.startsWith('data:')) {
+    return '';
+  }
   // Deixa HTTPS direto para poupar banda da VPS; apenas HTTP precisa passar pelo proxy HTTPS
   if (/^http:\/\//i.test(clean) && PROD_PROXY_BASE) {
     return buildStreamProxyUrl(clean);
