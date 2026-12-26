@@ -29,8 +29,7 @@ jobs:
       - name: Build web assets
         run: npm run build
         env:
-          VITE_SUPABASE_URL: https://kwhusiffihtdmmvaqgxx.supabase.co
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: https://lsmsrozfsryjesithvdu.supabase.co
 
       - name: Sync Capacitor
         run: npx cap sync android
