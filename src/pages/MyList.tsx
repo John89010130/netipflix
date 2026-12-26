@@ -16,20 +16,20 @@ const MyList = () => {
 
   useEffect(() => {
     loadFavorites();
-  }, [user?.email]);
+  }, [user?.id]);
 
   const loadFavorites = async () => {
-    if (!user?.email) {
+    if (!user?.id) {
       setLoading(false);
       return;
     }
 
     try {
-      // Buscar IDs dos favoritos por email (sincroniza entre dispositivos)
-      const { data: favData, error: favError } = await (supabase
-        .from('favorites') as any)
+      // Buscar IDs dos favoritos pelo user_id (coluna existente no Supabase ativo)
+      const { data: favData, error: favError } = await supabase
+        .from('favorites')
         .select('content_id, content_type')
-        .eq('email', user.email);
+        .eq('user_id', user.id);
 
       if (favError) throw favError;
 

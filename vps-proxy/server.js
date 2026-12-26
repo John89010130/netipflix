@@ -414,6 +414,7 @@ async function handleProxy(req, res) {
 
   const bParam = typeof req.query.b === 'string' ? req.query.b.trim() : '';
   const urlParam = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+  const rawMode = req.query.raw === '1' || req.query.raw === 'true';
   const rawParam = bParam ? decodeBase64Url(bParam) : urlParam;
 
   if (!rawParam) {
@@ -505,7 +506,8 @@ async function handleProxy(req, res) {
     }
 
     // Playlist HLS (.m3u8): reescreve todas as URLs internas para passar por HTTPS neste proxy
-    if (isM3u8 && status >= 200 && status < 300) {
+    // Em modo raw=1 (ex.: importação de listas M3U no /admin), repassa o arquivo puro sem reescrever nem limitar tamanho
+    if (!rawMode && isM3u8 && status >= 200 && status < 300) {
       const buffer = await readStreamLimited(result.res, MAX_PLAYLIST_BYTES);
       const text = buffer.toString('utf8');
       if (text.trimStart().startsWith('#EXTM3U') || text.includes('#EXT-X-')) {

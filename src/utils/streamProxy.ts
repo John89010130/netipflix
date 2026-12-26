@@ -74,6 +74,15 @@ export function buildStreamProxyUrl(targetUrl: string): string {
   return `${PROD_PROXY_BASE}/?b=${encodeStreamUrlBase64Url(targetUrl)}`;
 }
 
+/**
+ * URL do proxy em modo bruto (raw=1), ideal para baixar listas M3U no /admin
+ * sem reescrever os links internos e sem limite de 5 MB.
+ */
+export function buildRawProxyUrl(targetUrl: string): string {
+  if (!targetUrl || !PROD_PROXY_BASE) return targetUrl;
+  return `${PROD_PROXY_BASE}/?b=${encodeStreamUrlBase64Url(targetUrl)}&raw=1`;
+}
+
 export function buildProxiedImageUrl(rawUrl?: string): string {
   if (!rawUrl) return '';
   const clean = unwrapProxiedUrl(rawUrl);

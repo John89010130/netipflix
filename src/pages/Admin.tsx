@@ -31,6 +31,7 @@ import { AdminClients } from '@/components/admin/AdminClients';
 import { AdminSupport } from '@/components/admin/AdminSupport';
 import { AdminChannels } from '@/components/admin/AdminChannels';
 import { classifyContent } from '@/utils/contentClassifier';
+import { buildRawProxyUrl } from '@/utils/streamProxy';
 
 interface Channel {
   id: string;
@@ -562,8 +563,8 @@ const Admin = () => {
       const rawUrl = convertToRawUrl(url.trim());
       console.log('Fetching M3U from:', rawUrl);
       
-      // Use edge function as proxy to avoid CORS
-      const response = await fetch(`${SUPABASE_URL}/functions/v1/stream-proxy?url=${encodeURIComponent(rawUrl)}`);
+      // Baixa a lista M3U pelo proxy HTTPS da VPS em modo raw=1 (sem limite de 5 MB/timeout do Supabase)
+      const response = await fetch(buildRawProxyUrl(rawUrl));
       
       if (!response.ok) {
         throw new Error(await getProxyErrorMessage(response));
@@ -629,7 +630,7 @@ const Admin = () => {
         importedUrl = convertToRawUrl(m3uContent.trim());
         setImportProgress({ stage: 'downloading', message: 'Baixando lista M3U...' });
         
-        const response = await fetch(`${SUPABASE_URL}/functions/v1/stream-proxy?url=${encodeURIComponent(importedUrl)}`);
+        const response = await fetch(buildRawProxyUrl(importedUrl));
         
         if (!response.ok) {
           throw new Error(await getProxyErrorMessage(response));
@@ -956,7 +957,7 @@ const Admin = () => {
       
       // Reimport from URL
       const rawUrl = convertToRawUrl(linkUrl);
-      const response = await fetch(`${SUPABASE_URL}/functions/v1/stream-proxy?url=${encodeURIComponent(rawUrl)}`);
+      const response = await fetch(buildRawProxyUrl(rawUrl));
       
       if (!response.ok) {
         throw new Error(await getProxyErrorMessage(response));
@@ -1086,7 +1087,7 @@ const Admin = () => {
     try {
       // First, fetch the M3U content to get all stream URLs from this link
       const rawUrl = convertToRawUrl(linkUrl);
-      const response = await fetch(`${SUPABASE_URL}/functions/v1/stream-proxy?url=${encodeURIComponent(rawUrl)}`);
+      const response = await fetch(buildRawProxyUrl(rawUrl));
       
       if (!response.ok) {
         throw new Error(await getProxyErrorMessage(response));
